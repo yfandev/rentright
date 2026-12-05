@@ -6,15 +6,48 @@ RentRight helps San Francisco renters check a rent-increase notice. Upload or ph
 
 - **Live app:** https://rentright-42a8fed2.apps.lingcode.app
 - **Source:** https://github.com/yfandev/rentright
-- **Shape of the product:** a mobile-first, installable web app (PWA). It is **not** a native iOS/Android binary. See [Known limitations](#known-limitations).
+- **Shape of the product:** a **native Android app** (Kotlin + Jetpack Compose, in [`android/`](android/)) that talks to this repo's hosted server (Node/Express, same URL as above). The same server also serves a mobile-first web app (PWA, in `public/`), which is kept as a browser fallback. There is **no iOS build**. See [Android app](#android-app) and [Known limitations](#known-limitations).
 
 > RentRight provides general information from public sources, not legal advice. It never labels an increase "illegal". The strongest conclusion it will state is **"Potential issue requiring further review"**, and only when the facts you supplied and a cited rule point that way.
 
 ---
 
+## Android app
+
+`android/` is a standalone Gradle project: Kotlin 2.0, Jetpack Compose (Material 3, #FFBAFF primary), min SDK 26, target/compile SDK 35, package `com.rentright.app`.
+
+**What it does natively:** camera capture (system camera via `FileProvider`) and document picker (PDF/JPEG/PNG/WebP); on-device **ML Kit text recognition** for photos (the server then parses the recognised text); downscaling and EXIF rotation of photos; email/password sign-in and **Google sign-in through a Custom Tab** that returns to the app via `rentright://auth`; the session token is held in `EncryptedSharedPreferences` (Android Keystore) and excluded from backups; review/edit form with per-field server validation errors; the seven-section report with clickable evidence; letter editor (save, copy, PDF via the system file picker, delete); history with reopen and delete.
+
+**What it does not do:** it holds **no API keys**. All rules, research, OpenAI and Context.dev calls happen on the server. The app only uses `https` (cleartext traffic is disabled).
+
+### Build and run
+
+Requirements: JDK 17, Android SDK platform 35 + build-tools (Android Studio installs both). Then:
+
+```bash
+cd android
+./gradlew assembleDebug                 # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest             # JVM unit + Robolectric UI tests
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+# point the app at another deployment (default is the hosted server above):
+./gradlew assembleDebug -PrentrightBaseUrl=https://your-server.example
+```
+
+Or open `android/` in Android Studio and press Run. Set `ANDROID_HOME` (or `local.properties` with `sdk.dir=...`, which is git-ignored). There is no release signing config in the repo; a release build must be signed with your own keystore (never commit it).
+
+### How Google sign-in works on Android
+
+The app opens `GET /api/auth/google?app=android` in a Custom Tab. The server remembers the request came from the app (short-lived `HttpOnly` cookie), completes OAuth through LingCode Cloud, and redirects to `rentright://auth?token=…` (or `?error=…`). The app verifies the token with `GET /api/me` before keeping it. The server half is covered by tests (`tests/api.test.js`); the Google Custom Tab round-trip **has not been exercised** on a device or emulator (see limitations).
+
+---
+
 ## Five-minute judge demo
 
-No account data is needed. A fictional sample notice is built in.
+No account data is needed. A fictional sample notice is built in. The steps below use the Android app; the web app at the live URL has the same flow (button names differ slightly).
+
+**Android:** install `app-debug.apk` (build it as above) → **Create an account** → **Home → Try the fictional sample** (or **New → Try the fictional sample notice**) → **Read my notice** → review the fields (try changing the proposed rent to `abc` and confirm the server rejects it) → **Confirm and analyse** → scroll the seven sections → **Letters → Draft letter** → **Download PDF** / **Copy** → **History** to reopen or delete.
+
+The walk-through below describes what you should see.
 
 1. Open the live app on a phone or a narrow browser window. The pink welcome screen has a **Check my notice** button.
 2. Choose **Create account** (email + password, or **Continue with Google**). Accounts are real: the session is held in an HttpOnly cookie and every row is private to its owner.
@@ -47,7 +80,8 @@ No account data is needed. A fictional sample notice is built in.
 | History | List, reopen, view documents/results/citations, edit/regenerate letters, delete documents and analyses. |
 | Accounts | Email + password and Google (via LingCode Cloud auth). |
 | Privacy | Documents live in a private bucket, served only to their owner through the API. |
-| PWA | Manifest, service worker (never caches `/api`), icons, installable. Pink `#FFBAFF` theme. |
+| Android app | Native Kotlin/Compose client (see [Android app](#android-app)). |
+| PWA | Browser fallback: manifest, service worker (never caches `/api`), icons, installable. Pink `#FFBAFF` theme. |
 | Monetisation | Architecture only (see below). |
 
 ### Rules the engine applies (and what it refuses to do)
@@ -63,6 +97,7 @@ No account data is needed. A fictional sample notice is built in.
 ## Architecture
 
 ```
+android/           Native Android app (Kotlin, Compose). data/ = API client + models, ui/ = screens, util/ = formatting, media (OCR)
 public/            Vanilla-JS PWA (no build step). No API keys; talks only to this origin's /api.
   app.js           Router + screens (home, auth, new, review, report, letter, history)
   lib.js           DOM builder (no innerHTML), API client, formatting, image prep, optional OCR
@@ -127,7 +162,7 @@ Requires Node ≥ 22.
 npm install
 cp .env.example .env     # optional; defaults work for local dev (embedded PGlite, local auth, local files)
 npm start                # http://localhost:3000   (PORT to change)
-npm test                 # 49 tests
+npm test                 # 51 tests
 npm run research:check   # live fetch of every source with a per-rule report
 node scripts/smoke.mjs http://localhost:3000   # end-to-end check against a running server
 ```
@@ -159,12 +194,23 @@ Create a hosted Node 22 app on the backend, upload the source as a gzipped tarba
 
 ## Tests
 
-`npm test` runs 49 real tests (`node --test`), none mocked at the engine level:
+`npm test` runs 51 real tests (`node --test`), none mocked at the engine level:
 
 - **Engine (23)** covering the ten required scenarios: (1) within allowable → supported; (2) above allowable with no basis → potential issue, not "illegal"; (3) the Rent Board's published banking example (3.6% + 1.7% banked + 1.4% = 6.7% of $1,300 = $87.10); (4) banking with < 24 months → not banked, and exactly 24 months → one banked step; (5) missing rent → needs information; (6) post-1979 building → local limit not applied; (7) short notice period; (8) >10% needs 90 days (+5 if mailed); (9) <12 months since last increase; (10) rate boundary at March 1. Plus coverage, exemption, rounding, roommate, conflict and "no invented banking" cases.
 - **Independent arithmetic (units)** with expected values computed by hand, not by calling the engine: half-up rounding boundaries, month counting, rate boundaries.
 - **API (12)** against an in-memory Postgres (PGlite) with row-level security genuinely enforced: auth, CSRF, upload → extract → analyse → letter → PDF, validation, content sniffing, cross-user denial, RLS bypass attempt, delete cascade including the stored file, checkout returns 501.
 - **Units (14)**: extraction, OpenAI sanitising and failure handling (fake HTTP), letter content and polish guard, PDF validity, credential validation, upload sniffing, field merging.
+
+### Android tests (`cd android && ./gradlew testDebugUnitTest`)
+
+- **`ApiClientTest` (11)** against a local MockWebServer: Bearer/`X-RR-Client` headers, sign-in stores the token, failed sign-in is not treated as an expired session, per-field 422 errors, 401 session-expiry callback, network failure message, non-JSON error bodies, raw upload with encoded filename, server conflict objects turned into sentences, OCR request flag, Google token kept only if `/api/me` accepts it, sign-out when offline, config parsing.
+- **`ModelsTest` (6)** parses a report produced by the server's real rules engine (`android/app/src/test/resources/report.json`), status mapping (an unknown status can never become an accusation), optional parts, payload building (blank and `unknown` are omitted, never sent as 0).
+- **`FormatTest` (6)** cents/basis-point/date formatting (missing values are `-`, never `$0.00`).
+- **`ScreensTest` (4)** renders the real Compose screens under Robolectric against a fake server: sign-in screen, home list, the seven report sections with the snapshot-research warning and evidence links, and the letter screen with its "nothing has been sent" banner. **These are JVM tests, not an emulator or device run.**
+
+### Emulator run (manual, one pass)
+
+On 2026-12-04 I installed the debug APK on an Android 34 (Google APIs, x86_64) emulator and drove it by hand against the hosted backend: create account (email/password) → "Try the fictional sample" (PDF downloaded from the server) → review screen (extracted by the built-in heuristic extractor; the app showed that OpenAI is not configured) → Confirm and analyse → seven-section report (status "Needs more information", coverage unknown because build year was not given) → draft letter (template; "Nothing has been sent" banner). Screenshots: [`docs/android-screenshots/`](docs/android-screenshots/). This was a single manual pass, not an automated UI suite. **Not exercised:** camera capture, ML Kit OCR on a real photo, Google sign-in, saving the PDF, copy to clipboard, history/delete, rotation, small screens, other Android versions or physical devices.
 
 `scripts/smoke.mjs` runs the end-to-end flow against a live URL with two throwaway users, checks cross-user isolation and cleans up the analysis it creates. It passed against the hosted deployment on 2026-12-04.
 
@@ -178,7 +224,8 @@ The planned model is **$9.99 per audit**. `analyses` has `paid_at` / `payment_re
 
 ## Known limitations
 
-- **PWA, not native.** There is no iOS/Android binary. The web app is installable and uses the device camera through the browser.
+- **Android only; run once on an emulator, never on a physical device.** The APK builds, the JVM/Robolectric tests pass and one manual emulator pass of the sample flow worked (see "Emulator run"). The camera hand-off, ML Kit OCR on a real photo, the Google Custom Tab round-trip and the PDF save dialog are **untested**. There is **no iOS build** (iOS can't be built on the Windows machine this was developed on).
+- The Android project builds a **debug** APK. No release signing, Play Store listing or app icon artwork beyond a simple vector icon.
 - **Hosted live research is blocked by sf.gov** from the container's IP (HTTP 202 challenge). The hosted app therefore serves the 2026-12-04 snapshot of the Rent Board passages and rate table, labelled as such. Local runs retrieve live. `CONTEXT_DEV_API_KEY` is the intended remedy and is untested.
 - **OpenAI and Context.dev are untested against the real APIs.** Runware is unused.
 - **Photo OCR (in-browser tesseract.js from jsDelivr) has not been exercised in a real browser session.** PDFs with a text layer and the sample work end to end; scanned PDFs with no text layer and photos depend on OpenAI or browser OCR.
