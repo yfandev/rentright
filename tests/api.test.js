@@ -188,3 +188,31 @@ test('signing out clears the session cookie', async () => {
   assert.match(sc, /Max-Age=0|Expires=/i);
   assert.equal((await fetch(base + '/api/analyses')).status, 401);
 });
+
+test('native mobile clients (ios, android): token is returned in the body and works as a Bearer header without cookies', async () => {
+  const email = `ios-${Date.now()}@example.com`;
+  const signup = await fetch(base + '/api/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RR-Client': 'android' }, body: JSON.stringify({ email, password: 'a-long-test-password' }) });
+  assert.equal(signup.status, 201);
+  const { token, user } = await signup.json();
+  assert.ok(token && user.id);
+  const web = await fetch(base + '/api/auth/signin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RR-Client': 'web' }, body: JSON.stringify({ email, password: 'a-long-test-password' }) });
+  assert.equal((await web.json()).token, undefined, 'browser clients never receive the token in JSON');
+  const me = await fetch(base + '/api/me', { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(me.status, 200);
+  assert.equal((await me.json()).user.id, user.id);
+  const created = await fetch(base + '/api/analyses', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(created.status, 201, 'Bearer auth satisfies the CSRF header requirement');
+  const bad = await fetch(base + '/api/me', { headers: { Authorization: 'Bearer not-a-token' } });
+  assert.equal(bad.status, 401);
+});
+
+test('native Google flow marks the browser session and redirects errors to the app scheme', async () => {
+  const r = await fetch(base + '/api/auth/google?app=android', { redirect: 'manual' });
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get('location'), 'rentright://auth?error=google_unavailable'); // local auth has no Google provider
+  const cb = await fetch(base + '/api/auth/callback?lc_error=access_denied', { redirect: 'manual', headers: { Cookie: 'rr_native=1' } });
+  assert.equal(cb.status, 302);
+  assert.equal(cb.headers.get('location'), 'rentright://auth?error=access_denied');
+  const web = await fetch(base + '/api/auth/callback?lc_error=access_denied', { redirect: 'manual' });
+  assert.match(web.headers.get('location'), /^\/#\/auth/);
+});

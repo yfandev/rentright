@@ -104,7 +104,8 @@ export function createApp({ cfg, db, auth, storage, researcher, fetchImpl = fetc
   }));
 
   // ---- auth routes ----
-  const startSession = (req, res, s) => { sessionCookie.set(res, s.token, secureCookie(req)); return { user: s.user }; };
+  // Native apps (X-RR-Client: ios or android) cannot rely on cookies, so they also receive the session token in the body and send it as a Bearer header (kept in the iOS Keychain).
+  const startSession = (req, res, s) => { sessionCookie.set(res, s.token, secureCookie(req)); return ['ios', 'android'].includes(req.headers['x-rr-client']) ? { user: s.user, token: s.token } : { user: s.user }; };
   app.post('/api/auth/signup', wrap(async (req, res) => {
     if (!authLimit(`auth:${req.ip}`)) throw new HttpError(429, 'rate_limited', 'Too many attempts. Please wait a minute.');
     const s = await auth.signup(req.body?.email, req.body?.password);
@@ -119,12 +120,19 @@ export function createApp({ cfg, db, auth, storage, researcher, fetchImpl = fetc
   app.get('/api/auth/google', (req, res) => {
     const origin = cfg.publicUrl || `${req.protocol}://${req.get('host')}`;
     const url = auth.googleStartUrl?.(`${origin}/api/auth/callback`);
-    if (!url) return res.redirect('/#/auth?error=google_unavailable');
+    const native = ['ios', 'android'].includes(req.query.app);
+    if (!url) return native ? res.redirect('rentright://auth?error=google_unavailable') : res.redirect('/#/auth?error=google_unavailable');
+    if (native) res.append('Set-Cookie', `rr_native=1; HttpOnly; SameSite=Lax; Path=/api/auth; Max-Age=600${secureCookie(req) ? '; Secure' : ''}`);
     res.redirect(url);
   });
   app.get('/api/auth/callback', wrap(async (req, res) => {
     const err = req.query.lc_error;
     const token = req.query.lc_session;
+    if (/(^|; ?)rr_native=1/.test(req.headers.cookie || '')) {
+      res.append('Set-Cookie', 'rr_native=; HttpOnly; SameSite=Lax; Path=/api/auth; Max-Age=0');
+      const okUser = !err && typeof token === 'string' ? await auth.verify(token) : null;
+      return res.redirect(okUser ? `rentright://auth?token=${encodeURIComponent(token)}` : `rentright://auth?error=${encodeURIComponent(String(err || 'google_failed').slice(0, 60))}`);
+    }
     if (err || typeof token !== 'string') return res.redirect(`/#/auth?error=${encodeURIComponent(String(err || 'google_failed').slice(0, 60))}`);
     const user = await auth.verify(token);
     if (!user) return res.redirect('/#/auth?error=google_failed');
