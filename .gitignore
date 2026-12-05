@@ -22,3 +22,6 @@ android/.idea/
 *.aab
 *.jks
 *.keystore
+
+# local MCP config contains a bearer token
+.mcp.json

@@ -43,9 +43,11 @@ The app opens `GET /api/auth/google?app=android` in a Custom Tab. The server rem
 
 ## Five-minute judge demo
 
-No account data is needed. A fictional sample notice is built in. The steps below use the Android app; the web app at the live URL has the same flow (button names differ slightly).
+No account is needed for the first step: **Try the demo (no sign-in)** on the welcome screen (web) or the sign-in screen (Android) shows a fictional landlord notice and a **Run the check** button. It runs the real extraction, rules engine, research and letter template on that notice, shows the full seven-section report and a sample letter, and **stores nothing**. Choose whether the unit is rent controlled (the notice does not say) and run it again to see how the analysis changes. Backed by `GET /api/demo` and `POST /api/demo/run` (rate limited per IP, no persistence, no auth). The rest of this section uses an account and the saved flow. A fictional sample notice is built in. The steps below use the Android app; the web app at the live URL has the same flow (button names differ slightly).
 
-**Android:** install `app-debug.apk` (build it as above) → **Create an account** → **Home → Try the fictional sample** (or **New → Try the fictional sample notice**) → **Read my notice** → review the fields (try changing the proposed rent to `abc` and confirm the server rejects it) → **Confirm and analyse** → scroll the seven sections → **Letters → Draft letter** → **Download PDF** / **Copy** → **History** to reopen or delete.
+**Demo, no sign-in (web or Android):** open the app → **Try the demo (no sign-in)** → read the fictional notice → pick *Not sure* / *Rent controlled* / *Not rent controlled* → **Run the check on this notice** → read the report and the sample letter ("Nothing has been sent").
+
+**Android, with an account:** install `app-debug.apk` (build it as above) → **Create an account** → **Home → Try the fictional sample** (or **New → Try the fictional sample notice**) → **Read my notice** → review the fields (try changing the proposed rent to `abc` and confirm the server rejects it) → **Confirm and analyse** → scroll the seven sections → **Letters → Draft letter** → **Download PDF** / **Copy** → **History** to reopen or delete.
 
 The walk-through below describes what you should see.
 
@@ -138,8 +140,8 @@ Backend modules requested in the brief map as follows: auth (`auth.js`), upload/
 
 | Sponsor | Used for | Status in the live deployment |
 | --- | --- | --- |
-| **OpenAI** | Document understanding (structured extraction) and optional letter polish | **Implemented, not verified against the real API.** No `OPENAI_API_KEY` was available while building. The code path is covered by unit tests using a fake HTTP client (success, HTTP error, malformed JSON, sanitising, polish guard) but has never called OpenAI. Without a key the documented fallback runs: PDF text layer + heuristic parser (works for the sample), plus optional in-browser OCR for photos. `/api/config` reports `openai.configured`. |
-| **Context.dev** | Live page retrieval for bot-protected publishers | **Implemented, not verified against the real API** (no key available). Written against its documented markdown-scrape endpoint; any failure falls through to direct fetch and is recorded in diagnostics. See the live-research note below. |
+| **OpenAI** | Document understanding (structured extraction) and optional letter polish | **Verified for extraction on the hosted app** (2026-12-04: the demo run on the fictional sample reported method `openai+heuristic`, model `gpt-4o-mini-2024-07-18`). Letter polish and photo extraction have not been run against the real API. The code path is also covered by unit tests using a fake HTTP client (success, HTTP error, malformed JSON, sanitising, polish guard). Without a key the documented fallback runs: PDF text layer + heuristic parser (works for the sample), plus optional in-browser OCR for photos. `/api/config` reports `openai.configured`. |
+| **Context.dev** | Live page retrieval for bot-protected publishers | **Verified on the hosted app** (2026-12-04): two sf.gov pages that block plain HTTP were retrieved live via Context.dev (`via: context.dev`); pages it could not get past the challenge fall back to the snapshot and are labelled. Any failure falls through to direct fetch and is recorded in diagnostics. See the live-research note below. |
 | **Runware** | Only if useful | **Not used.** Nothing in this product needs image generation. |
 
 ### Live research: what is actually live
@@ -162,7 +164,7 @@ Requires Node ≥ 22.
 npm install
 cp .env.example .env     # optional; defaults work for local dev (embedded PGlite, local auth, local files)
 npm start                # http://localhost:3000   (PORT to change)
-npm test                 # 51 tests
+npm test                 # 54 tests
 npm run research:check   # live fetch of every source with a per-rule report
 node scripts/smoke.mjs http://localhost:3000   # end-to-end check against a running server
 ```
@@ -194,23 +196,23 @@ Create a hosted Node 22 app on the backend, upload the source as a gzipped tarba
 
 ## Tests
 
-`npm test` runs 51 real tests (`node --test`), none mocked at the engine level:
+`npm test` runs 54 real tests (`node --test`), none mocked at the engine level:
 
 - **Engine (23)** covering the ten required scenarios: (1) within allowable → supported; (2) above allowable with no basis → potential issue, not "illegal"; (3) the Rent Board's published banking example (3.6% + 1.7% banked + 1.4% = 6.7% of $1,300 = $87.10); (4) banking with < 24 months → not banked, and exactly 24 months → one banked step; (5) missing rent → needs information; (6) post-1979 building → local limit not applied; (7) short notice period; (8) >10% needs 90 days (+5 if mailed); (9) <12 months since last increase; (10) rate boundary at March 1. Plus coverage, exemption, rounding, roommate, conflict and "no invented banking" cases.
 - **Independent arithmetic (units)** with expected values computed by hand, not by calling the engine: half-up rounding boundaries, month counting, rate boundaries.
-- **API (12)** against an in-memory Postgres (PGlite) with row-level security genuinely enforced: auth, CSRF, upload → extract → analyse → letter → PDF, validation, content sniffing, cross-user denial, RLS bypass attempt, delete cascade including the stored file, checkout returns 501.
+- **API (15)** against an in-memory Postgres (PGlite) with row-level security genuinely enforced: auth, CSRF, upload → extract → analyse → letter → PDF, validation, content sniffing, cross-user denial, RLS bypass attempt, delete cascade including the stored file, checkout returns 501, and the no-account demo (independent arithmetic, assumption changes the coverage check, never "illegal", per-IP rate limit).
 - **Units (14)**: extraction, OpenAI sanitising and failure handling (fake HTTP), letter content and polish guard, PDF validity, credential validation, upload sniffing, field merging.
 
 ### Android tests (`cd android && ./gradlew testDebugUnitTest`)
 
-- **`ApiClientTest` (11)** against a local MockWebServer: Bearer/`X-RR-Client` headers, sign-in stores the token, failed sign-in is not treated as an expired session, per-field 422 errors, 401 session-expiry callback, network failure message, non-JSON error bodies, raw upload with encoded filename, server conflict objects turned into sentences, OCR request flag, Google token kept only if `/api/me` accepts it, sign-out when offline, config parsing.
+- **`ApiClientTest` (12)** against a local MockWebServer: Bearer/`X-RR-Client` headers, sign-in stores the token, failed sign-in is not treated as an expired session, per-field 422 errors, 401 session-expiry callback, network failure message, non-JSON error bodies, raw upload with encoded filename, server conflict objects turned into sentences, OCR request flag, Google token kept only if `/api/me` accepts it, sign-out when offline, config parsing.
 - **`ModelsTest` (6)** parses a report produced by the server's real rules engine (`android/app/src/test/resources/report.json`), status mapping (an unknown status can never become an accusation), optional parts, payload building (blank and `unknown` are omitted, never sent as 0).
 - **`FormatTest` (6)** cents/basis-point/date formatting (missing values are `-`, never `$0.00`).
-- **`ScreensTest` (4)** renders the real Compose screens under Robolectric against a fake server: sign-in screen, home list, the seven report sections with the snapshot-research warning and evidence links, and the letter screen with its "nothing has been sent" banner. **These are JVM tests, not an emulator or device run.**
+- **`ScreensTest` (5)** renders the real Compose screens under Robolectric against a fake server: sign-in screen, the no-sign-in demo flow, home list, the seven report sections with the snapshot-research warning and evidence links, and the letter screen with its "nothing has been sent" banner. **These are JVM tests, not an emulator or device run.**
 
 ### Emulator run (manual, one pass)
 
-On 2026-12-04 I installed the debug APK on an Android 34 (Google APIs, x86_64) emulator and drove it by hand against the hosted backend: create account (email/password) → "Try the fictional sample" (PDF downloaded from the server) → review screen (extracted by the built-in heuristic extractor; the app showed that OpenAI is not configured) → Confirm and analyse → seven-section report (status "Needs more information", coverage unknown because build year was not given) → draft letter (template; "Nothing has been sent" banner). Screenshots: [`docs/android-screenshots/`](docs/android-screenshots/). This was a single manual pass, not an automated UI suite. **Not exercised:** camera capture, ML Kit OCR on a real photo, Google sign-in, saving the PDF, copy to clipboard, history/delete, rotation, small screens, other Android versions or physical devices.
+On 2026-12-04 I installed the debug APK on an Android 34 (Google APIs, x86_64) emulator and drove it by hand against the hosted backend: create account (email/password) → "Try the fictional sample" (PDF downloaded from the server) → review screen (extracted by the built-in heuristic extractor; the app showed that OpenAI is not configured) → Confirm and analyse → seven-section report (status "Needs more information", coverage unknown because build year was not given) → draft letter (template; "Nothing has been sent" banner). Screenshots: [`docs/android-screenshots/`](docs/android-screenshots/). The no-sign-in demo was also driven by hand on the emulator against the hosted backend (sign-in screen → Try the demo → Rent controlled → Run → report, calculation and sample letter; extraction reported "OpenAI plus the built-in extractor"): [`demo.png`](docs/android-screenshots/demo.png), [`demo-calculation.png`](docs/android-screenshots/demo-calculation.png). These were manual passes, not an automated UI suite. **Not exercised:** camera capture, ML Kit OCR on a real photo, Google sign-in, saving the PDF, copy to clipboard, history/delete, rotation, small screens, other Android versions or physical devices.
 
 `scripts/smoke.mjs` runs the end-to-end flow against a live URL with two throwaway users, checks cross-user isolation and cleans up the analysis it creates. It passed against the hosted deployment on 2026-12-04.
 
@@ -224,10 +226,10 @@ The planned model is **$9.99 per audit**. `analyses` has `paid_at` / `payment_re
 
 ## Known limitations
 
-- **Android only; run once on an emulator, never on a physical device.** The APK builds, the JVM/Robolectric tests pass and one manual emulator pass of the sample flow worked (see "Emulator run"). The camera hand-off, ML Kit OCR on a real photo, the Google Custom Tab round-trip and the PDF save dialog are **untested**. There is **no iOS build** (iOS can't be built on the Windows machine this was developed on).
+- **Android: manually exercised only on an emulator.** The debug APK was also installed and launched on one physical phone (Android 14, arm64) without crashing, but nobody has operated its UI on a device yet: adb input injection is blocked on that phone, so that is still to do by hand. The APK builds, the JVM/Robolectric tests pass and manual emulator passes worked (see "Emulator run"). The camera hand-off, ML Kit OCR on a real photo, the Google Custom Tab round-trip and the PDF save dialog are **untested**. There is **no iOS build** (iOS can't be built on the Windows machine this was developed on).
 - The Android project builds a **debug** APK. No release signing, Play Store listing or app icon artwork beyond a simple vector icon.
-- **Hosted live research is blocked by sf.gov** from the container's IP (HTTP 202 challenge). The hosted app therefore serves the 2026-12-04 snapshot of the Rent Board passages and rate table, labelled as such. Local runs retrieve live. `CONTEXT_DEV_API_KEY` is the intended remedy and is untested.
-- **OpenAI and Context.dev are untested against the real APIs.** Runware is unused.
+- **Hosted live research is blocked by sf.gov** from the container's IP (HTTP 202 challenge). The hosted app therefore serves the 2026-12-04 snapshot of the Rent Board passages and rate table, labelled as such. Local runs retrieve live. `CONTEXT_DEV_API_KEY` is the remedy and **was verified on the hosted app on 2026-12-04**: with the key set, the two rule pages sf.gov serves through its challenge (rental laws, how rent increases work) came back live via Context.dev (reported as `via: context.dev`), giving 11 of 19 rules live. The banked-rent, current-rates and rate-table PDF pages were not retrieved (direct fetch got the HTTP 202 challenge and Context.dev returned no usable content), so those use the dated snapshot, labelled as such.
+- **OpenAI** extraction was verified on the hosted app against the fictional sample (the response named model `gpt-4o-mini-2024-07-18` and method `openai+heuristic`). OpenAI **letter polish** and OpenAI extraction on a **real photo** have not been exercised. Runware is unused.
 - **Photo OCR (in-browser tesseract.js from jsDelivr) has not been exercised in a real browser session.** PDFs with a text layer and the sample work end to end; scanned PDFs with no text layer and photos depend on OpenAI or browser OCR.
 - **amlegal and leginfo (SF Rent Ordinance, Civil Code) are not machine-retrievable** (Cloudflare challenge in automated clients). Those three rules are shown as labelled paraphrases with links. The links were not verified in a normal browser session by automation.
 - **San Francisco only,** residential rent-increase notices only. Coverage rules the engine cannot decide from your inputs are reported as unknown rather than guessed.
