@@ -53,13 +53,14 @@ The walk-through below describes what you should see.
 
 1. Open the live app on a phone or a narrow browser window. The pink welcome screen has a **Check my notice** button.
 2. Choose **Create account** (email + password, or **Continue with Google**). Accounts are real: the session is held in an HttpOnly cookie and every row is private to its owner.
-3. Create an account, tap **Check a notice**, then **Try the fictional sample notice**. This uploads `samples/fictional-notice.pdf` (Fictional Fog Properties LLC → Jordan Example, 123 Sample Street, SF 94110; $2,500 → $2,625, +5%, effective March 1, 2027, plus a $75 parking charge). It also sets "last increase" to 2025-03-01.
+3. Create an account, tap **Check a notice**, then **Try the fictional sample notice**. This uploads `samples/fictional-notice.pdf` (Fictional Fog Properties LLC → Jordan Example, 123 Sample Street, SF 94110; $2,500 → $2,625, +5%, effective March 1, 2027, plus a $75 parking charge and a $150 roommate fee). It also sets "last increase" to 2025-03-01.
 4. **Review screen.** Every extracted field is editable. Chips show where each value came from (*From notice* / *You entered* / *Missing*). Try changing the proposed rent to `abc` to see server-side validation refuse it.
 5. Tap **Run the analysis**. The report has seven sections: *Your rent increase, Applicable rules, Calculation, What checks out, What needs checking, Evidence, Recommended next action*.
 6. **What the sample shows (and why).** The status is **Needs more information**, which is the correct outcome:
    - The building's construction year is unknown, so rent-control coverage is **not assumed**.
-   - The $75 parking charge is a separate charge the engine cannot classify, so it blocks a clean "supported".
+   - The $75 parking charge and $150 roommate fee are extra charges the engine cannot rule on while coverage is unknown, so they block a clean "supported".
    - With the 2025-03-01 last increase, the engine finds exactly 24 full months to the effective date and computes one banked 1.60% step. It does not invent more. The calculation section shows the arithmetic.
+   - **The no-sign-in demo shows the contrast:** run it with *Not sure* (needs more information), then with *Rent controlled* (**potential issue**: the Rent Board says a landlord cannot charge extra rent because a roommate moved in, and 5% is above the 3.90% supportable). The wording is always "requires further review", never "illegal".
    - To see other outcomes, add a build year before 1979 and mark the unit rent controlled, or enter a short notice period.
 7. **Evidence.** Each source card shows its URL, title, retrieval date, the supporting passage, a tag for how it was obtained, and an *Open source ↗* link.
 8. **Letter.** Tap **Draft a letter to my landlord**, enter your name, and generate it. Edit it, then **Copy**, **Download PDF**, or **Save to my account**. A banner states that nothing has been sent.
