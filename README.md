@@ -8,6 +8,12 @@ RentRight helps San Francisco renters check a rent-increase notice. Upload or ph
 - **Source:** https://github.com/yfandev/rentright
 - **Shape of the product:** a **native Android app** (Kotlin + Jetpack Compose, in [`android/`](android/)) that talks to this repo's hosted server (Node/Express, same URL as above). The same server also serves a mobile-first web app (PWA, in `public/`), which is kept as a browser fallback. There is **no iOS build**. See [Android app](#android-app) and [Known limitations](#known-limitations).
 
+**Sponsors, in one line each** (details and verification status in [Sponsor integrations](#sponsor-integrations-what-actually-works)):
+
+- **LingCode:** hosts the whole product (the Node/Express server and web app run as a LingCode hosted app) and provides the LingCode Cloud backend we build on: Postgres with row-level security for each user's data, email and Google sign-in, and private file storage for uploaded notices.
+- **OpenAI:** reads the notice, turning the uploaded PDF or photo text into structured fields (rent, dates, landlord, charges) for the user to confirm; it never decides the verdict, because a deterministic rules engine does. Letter polish is optional and unverified.
+- **Context.dev:** retrieves the official San Francisco Rent Board pages that block plain HTTP requests, so each finding can cite live source text; when it can't get through, the report falls back to a dated snapshot and says so.
+
 > RentRight provides general information from public sources, not legal advice. It never labels an increase "illegal". The strongest conclusion it will state is **"Potential issue requiring further review"**, and only when the facts you supplied and a cited rule point that way.
 
 ---
