@@ -6,7 +6,7 @@ RentRight helps San Francisco renters check a rent-increase notice. Upload or ph
 
 - **Live app:** https://rentright-42a8fed2.apps.lingcode.app
 - **Source:** https://github.com/yfandev/rentright
-- **Shape of the product:** a **native Android app** (Kotlin + Jetpack Compose, in [`android/`](android/)) that talks to this repo's hosted server (Node/Express, same URL as above). The same server also serves a mobile-first web app (PWA, in `public/`), which is kept as a browser fallback. There is **no iOS build**. See [Android app](#android-app) and [Known limitations](#known-limitations).
+- **Shape of the product:** a **native Android app** (Kotlin + Jetpack Compose, in [`android/`](android/)) that talks to this repo's hosted server (Node/Express, same URL as above). The same server also serves a mobile-first web app (PWA, in `public/`), which is kept as a browser fallback. There is also a **native iOS app** (SwiftUI, in [`ios/`](ios/)) that uses the same server unchanged. See [Android app](#android-app), [iOS app](#ios-app) and [Known limitations](#known-limitations).
 
 **Sponsors, in one line each** (details and verification status in [Sponsor integrations](#sponsor-integrations-what-actually-works)):
 
@@ -44,6 +44,24 @@ Or open `android/` in Android Studio and press Run. Set `ANDROID_HOME` (or `loca
 ### How Google sign-in works on Android
 
 The app opens `GET /api/auth/google?app=android` in a Custom Tab. The server remembers the request came from the app (short-lived `HttpOnly` cookie), completes OAuth through LingCode Cloud, and redirects to `rentright://auth?token=…` (or `?error=…`). The app verifies the token with `GET /api/me` before keeping it. The server half is covered by tests (`tests/api.test.js`); the Google Custom Tab round-trip **has not been exercised** on a device or emulator (see limitations).
+
+---
+
+## iOS app
+
+`ios/` is a SwiftUI app (iOS 16+, bundle id `com.rentright.app`) with the same flows as the Android app: sign-in (email/password and Google), the no-sign-in demo, notice upload (fictional sample, camera, photo library, PDF/file picker), review and edit, the seven-section report, letters (save, copy, share as PDF) and history. It talks to the same hosted server with no backend changes: it sends `X-RR-Client: ios`, receives a bearer token that it keeps in the Keychain, and holds no API keys. Photos are read **on the device** with Apple's Vision text recognition, and only the recognised text is sent for parsing. Google sign-in uses `ASWebAuthenticationSession` and returns through `rentright://auth`.
+
+```bash
+brew install xcodegen
+cd ios && xcodegen generate     # creates RentRight.xcodeproj from project.yml
+open RentRight.xcodeproj        # pick a simulator and press Run
+```
+
+Running on a physical iPhone needs a Mac with Xcode and your own Apple developer team for signing. Nothing for signing or TestFlight is in the repo. To use another server, set the `RRBaseURL` Info key.
+
+**What is verified:** GitHub Actions ([`.github/workflows/ios.yml`](.github/workflows/ios.yml)) builds the app for an iOS Simulator on a macOS runner and runs 14 XCTests, which passed. They cover formatting, null-safe JSON reading, report parsing, payload building (blank and `unknown` are omitted, never sent as 0), image/PDF preparation, and live calls to the hosted demo endpoints (needs-info with "Not sure", potential issue with "Rent controlled", the sample PDF download, and 401 on protected routes).
+
+**What is not verified:** nobody has launched the app or looked at its screens. The camera, Vision OCR on a real photo, the Google sign-in round-trip, PDF sharing, rotation and small screens are all untested.
 
 ---
 
@@ -233,7 +251,7 @@ The planned model is **$9.99 per audit**. `analyses` has `paid_at` / `payment_re
 
 ## Known limitations
 
-- **Android: manually exercised only on an emulator.** The debug APK was also installed and launched on one physical phone (Android 14, arm64) without crashing, but nobody has operated its UI on a device yet: adb input injection is blocked on that phone, so that is still to do by hand. The APK builds, the JVM/Robolectric tests pass and manual emulator passes worked (see "Emulator run"). The camera hand-off, ML Kit OCR on a real photo, the Google Custom Tab round-trip and the PDF save dialog are **untested**. There is **no iOS build** (iOS can't be built on the Windows machine this was developed on).
+- **Android: manually exercised only on an emulator.** The debug APK was also installed and launched on one physical phone (Android 14, arm64) without crashing, but nobody has operated its UI on a device yet: adb input injection is blocked on that phone, so that is still to do by hand. The APK builds, the JVM/Robolectric tests pass and manual emulator passes worked (see "Emulator run"). The camera hand-off, ML Kit OCR on a real photo, the Google Custom Tab round-trip and the PDF save dialog are **untested**. The iOS app was written on Windows, so nobody has run it by hand on a simulator or an iPhone. It is only built and tested by CI on a macOS runner (see [iOS app](#ios-app)).
 - The Android project builds a **debug** APK. No release signing, Play Store listing or app icon artwork beyond a simple vector icon.
 - **Hosted live research is blocked by sf.gov** from the container's IP (HTTP 202 challenge). The hosted app therefore serves the 2026-12-04 snapshot of the Rent Board passages and rate table, labelled as such. Local runs retrieve live. `CONTEXT_DEV_API_KEY` is the remedy and **was verified on the hosted app on 2026-12-04**: with the key set, the two rule pages sf.gov serves through its challenge (rental laws, how rent increases work) came back live via Context.dev (reported as `via: context.dev`), giving 11 of 19 rules live. The banked-rent, current-rates and rate-table PDF pages were not retrieved (direct fetch got the HTTP 202 challenge and Context.dev returned no usable content), so those use the dated snapshot, labelled as such.
 - **OpenAI** extraction was verified on the hosted app against the fictional sample (the response named model `gpt-4o-mini-2024-07-18` and method `openai+heuristic`). OpenAI **letter polish** and OpenAI extraction on a **real photo** have not been exercised. Runware is unused.
