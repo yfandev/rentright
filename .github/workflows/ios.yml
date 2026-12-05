@@ -1,0 +1,31 @@
+name: iOS build and test
+
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Pick a simulator
+        id: sim
+        run: |
+          xcodebuild -version
+          NAME=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [0-9]+( Pro)?( Max)?' | head -1)
+          echo "Using simulator: $NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+      - name: Build and test (iOS Simulator, no signing)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test -project RentRight.xcodeproj -scheme RentRight \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            CODE_SIGNING_ALLOWED=NO | tee build.log | tail -120

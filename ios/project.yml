@@ -1,0 +1,56 @@
+name: RentRight
+options:
+  bundleIdPrefix: com.rentright
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  RentRight:
+    type: application
+    platform: iOS
+    sources:
+      - RentRight
+    info:
+      path: RentRight/Info.plist
+      properties:
+        CFBundleDisplayName: RentRight
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: RentRight uses the camera only when you choose to photograph your rent increase notice.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.rentright.app
+            CFBundleURLSchemes: [rentright]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rentright.app
+        TARGETED_DEVICE_FAMILY: "1,2"
+  RentRightTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - RentRightTests
+    dependencies:
+      - target: RentRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rentright.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  RentRight:
+    build:
+      targets:
+        RentRight: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - RentRightTests
