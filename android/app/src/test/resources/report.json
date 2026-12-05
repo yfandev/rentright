@@ -1,0 +1,504 @@
+{
+ "report": {
+  "engineVersion": "1.0.0",
+  "evaluatedAt": "2026-12-05T03:16:24.223Z",
+  "status": "needs_info",
+  "statusLabel": "Needs more information",
+  "summary": "A conclusion cannot be reached yet for the proposed increase of $125.00 (5.00%): amount compared with the annual allowable increase.",
+  "increase": {
+   "currentRentCents": 250000,
+   "proposedRentCents": 262500,
+   "increaseCents": 12500,
+   "percentBps": 500,
+   "noticeDate": "2026-12-01",
+   "effectiveDate": "2027-03-01",
+   "lastIncreaseDate": "2025-03-01",
+   "statedIncreaseCents": null,
+   "statedPercentBps": null,
+   "address": "123 Sample Street, San Francisco, CA 94110",
+   "zip": "94110",
+   "landlordName": "Fictional Fog Properties LLC",
+   "tenantName": "Jordan Example",
+   "reasons": [],
+   "additionalCharges": [
+    {
+     "description": "Parking",
+     "amountCents": 7500
+    }
+   ]
+  },
+  "coverage": {
+   "level": "established",
+   "applies": true,
+   "basis": [
+    "You said the unit is known to be rent controlled (not independently verified)."
+   ],
+   "conflicts": []
+  },
+  "calculation": {
+   "rows": [
+    {
+     "label": "Annual allowable increase",
+     "value": "2.30%",
+     "note": "Rent Board table row 2027-03-01 to 2028-02-29 (in effect on the effective date)"
+    },
+    {
+     "label": "Current base rent",
+     "value": "$2,500.00",
+     "note": null
+    },
+    {
+     "label": "Annual allowable (2.30% x $2,500.00)",
+     "value": "$57.50",
+     "note": "Rounded to the nearest cent; not rounded up to a whole dollar."
+    },
+    {
+     "label": "Time since last increase (March 1, 2025)",
+     "value": "24 full months",
+     "note": "2 anniversary dates have passed; banking requires at least 24 full months without an increase."
+    },
+    {
+     "label": "Skipped anniversary March 1, 2026",
+     "value": "1.60%",
+     "note": "Rent Board table row 2026-03-01 to 2027-02-28"
+    },
+    {
+     "label": "Banked total (added, not compounded)",
+     "value": "1.60%",
+     "note": null
+    },
+    {
+     "label": "Maximum increase supportable from these dates (annual + banked)",
+     "value": "$97.50",
+     "note": "3.90% of $2,500.00"
+    },
+    {
+     "label": "Maximum rent after increase",
+     "value": "$2,597.50",
+     "note": null
+    },
+    {
+     "label": "Proposed rent",
+     "value": "$2,625.00",
+     "note": null
+    },
+    {
+     "label": "Proposed increase",
+     "value": "$125.00",
+     "note": "5.00% of current rent"
+    }
+   ],
+   "annualBps": 230,
+   "bankedBps": 160,
+   "totalAllowableBps": 390,
+   "maxIncreaseCents": 9750,
+   "maxRentCents": 259750,
+   "banking": {
+    "months": 24,
+    "anniversaries": 2,
+    "eligible": true,
+    "skipped": [
+     {
+      "date": "2026-03-01",
+      "bps": 160,
+      "period": "2026-03-01 to 2027-02-28"
+     }
+    ],
+    "bankedBps": 160,
+    "incomplete": false,
+    "cautionOverlap": false,
+    "anchor": "2025-03-01",
+    "anchorLabel": "last increase"
+   },
+   "hypothetical": false,
+   "rateRetrieval": "snapshot",
+   "rateRetrievedAt": "2026-12-04T00:00:00.000Z",
+   "rateNotes": []
+  },
+  "checks": [
+   {
+    "blocking": false,
+    "rules": [],
+    "id": "information",
+    "title": "Information needed for the analysis",
+    "result": "pass",
+    "detail": "Current rent, proposed rent, notice date and effective date were all provided."
+   },
+   {
+    "blocking": false,
+    "rules": [
+     "coverage_built_before_1979"
+    ],
+    "id": "coverage",
+    "title": "Rent-control coverage",
+    "result": "pass",
+    "detail": "Treated as rent controlled based on what you told us (not independently verified). You said the unit is known to be rent controlled (not independently verified)."
+   },
+   {
+    "blocking": true,
+    "rules": [
+     "rate_table",
+     "over_allowable",
+     "passthroughs",
+     "banking_24_months"
+    ],
+    "id": "allowable",
+    "title": "Amount compared with the annual allowable increase",
+    "result": "unknown",
+    "detail": "The proposed increase of $125.00 (5.00%) is above the 3.90% supportable from the dates provided (maximum $97.50). The notice cites other reasons or charges that RentRight cannot verify. An increase above the allowable percentage can be lawful in some circumstances, so this is a reason to ask questions, not a finding of a violation."
+   },
+   {
+    "blocking": false,
+    "rules": [
+     "twelve_month"
+    ],
+    "id": "twelve_month",
+    "title": "At least 12 months since the last increase",
+    "result": "pass",
+    "detail": "The last increase took effect March 1, 2025; the earliest date for another increase is March 1, 2026, which is on or before the effective date."
+   },
+   {
+    "blocking": false,
+    "rules": [
+     "notice_period",
+     "state_notice_reference"
+    ],
+    "id": "notice_period",
+    "title": "Notice period",
+    "result": "pass",
+    "detail": "90 days between the notice date and effective date meets the 30-day requirement. The date the notice was actually served may differ from the date printed on it."
+   },
+   {
+    "blocking": false,
+    "rules": [
+     "notice_period"
+    ],
+    "id": "notice_contents",
+    "title": "Information the notice should state",
+    "result": "unknown",
+    "detail": "The Rent Board's page says a notice should include the dollar amount, the percentage and the effective date (and which part is banked, if any). Not found in the information provided: the dollar amount of the increase; the percentage of the increase. It may be missing from the notice or just not captured."
+   },
+   {
+    "blocking": false,
+    "rules": [
+     "base_rent_only",
+     "passthroughs"
+    ],
+    "id": "additional_charges",
+    "title": "Additional charges on the notice",
+    "result": "unknown",
+    "detail": "The notice lists additional charges (Parking $75.00). The annual allowable increase applies to base rent only and excludes temporary passthroughs; ask what each charge is based on."
+   },
+   {
+    "blocking": false,
+    "rules": [
+     "rent_increase_license"
+    ],
+    "id": "license",
+    "title": "Rent increase license",
+    "result": "info",
+    "detail": "A landlord must hold a rent increase license before imposing annual allowable or banked increases. A notice does not show this, so RentRight cannot verify it; you can ask the landlord for the license information."
+   }
+  ],
+  "checksOut": [
+   {
+    "blocking": false,
+    "rules": [],
+    "id": "information",
+    "title": "Information needed for the analysis",
+    "result": "pass",
+    "detail": "Current rent, proposed rent, notice date and effective date were all provided."
+   },
+   {
+    "blocking": false,
+    "rules": [
+     "coverage_built_before_1979"
+    ],
+    "id": "coverage",
+    "title": "Rent-control coverage",
+    "result": "pass",
+    "detail": "Treated as rent controlled based on what you told us (not independently verified). You said the unit is known to be rent controlled (not independently verified)."
+   },
+   {
+    "blocking": false,
+    "rules": [
+     "twelve_month"
+    ],
+    "id": "twelve_month",
+    "title": "At least 12 months since the last increase",
+    "result": "pass",
+    "detail": "The last increase took effect March 1, 2025; the earliest date for another increase is March 1, 2026, which is on or before the effective date."
+   },
+   {
+    "blocking": false,
+    "rules": [
+     "notice_period",
+     "state_notice_reference"
+    ],
+    "id": "notice_period",
+    "title": "Notice period",
+    "result": "pass",
+    "detail": "90 days between the notice date and effective date meets the 30-day requirement. The date the notice was actually served may differ from the date printed on it."
+   }
+  ],
+  "needsChecking": [
+   {
+    "blocking": true,
+    "rules": [
+     "rate_table",
+     "over_allowable",
+     "passthroughs",
+     "banking_24_months"
+    ],
+    "id": "allowable",
+    "title": "Amount compared with the annual allowable increase",
+    "result": "unknown",
+    "detail": "The proposed increase of $125.00 (5.00%) is above the 3.90% supportable from the dates provided (maximum $97.50). The notice cites other reasons or charges that RentRight cannot verify. An increase above the allowable percentage can be lawful in some circumstances, so this is a reason to ask questions, not a finding of a violation."
+   },
+   {
+    "blocking": false,
+    "rules": [
+     "notice_period"
+    ],
+    "id": "notice_contents",
+    "title": "Information the notice should state",
+    "result": "unknown",
+    "detail": "The Rent Board's page says a notice should include the dollar amount, the percentage and the effective date (and which part is banked, if any). Not found in the information provided: the dollar amount of the increase; the percentage of the increase. It may be missing from the notice or just not captured."
+   },
+   {
+    "blocking": false,
+    "rules": [
+     "base_rent_only",
+     "passthroughs"
+    ],
+    "id": "additional_charges",
+    "title": "Additional charges on the notice",
+    "result": "unknown",
+    "detail": "The notice lists additional charges (Parking $75.00). The annual allowable increase applies to base rent only and excludes temporary passthroughs; ask what each charge is based on."
+   }
+  ],
+  "notes": [
+   {
+    "blocking": false,
+    "rules": [
+     "rent_increase_license"
+    ],
+    "id": "license",
+    "title": "Rent increase license",
+    "result": "info",
+    "detail": "A landlord must hold a rent increase license before imposing annual allowable or banked increases. A notice does not show this, so RentRight cannot verify it; you can ask the landlord for the license information."
+   }
+  ],
+  "evidence": [
+   {
+    "ruleId": "rate_table",
+    "title": "Allowable annual rent increase percentages by period",
+    "sourceUrl": "https://www.sf.gov/documents/34344/571_Allowable_Annual_Increases_27-28_11.26.pdf",
+    "sourceTitle": "571 Allowable Annual Rent Increases (11/26)",
+    "publisher": "San Francisco Rent Board",
+    "retrievedAt": "2026-12-04T00:00:00.000Z",
+    "retrieval": "snapshot",
+    "passage": "Rows used from the Rent Board's Allowable Annual Rent Increases table: 2027-03-01 to 2028-02-29: 2.30%; 2026-03-01 to 2027-02-28: 1.60%.",
+    "passageKind": "verbatim",
+    "note": null,
+    "usedBy": [
+     "allowable"
+    ]
+   },
+   {
+    "ruleId": "coverage_built_before_1979",
+    "title": "Units built on or before June 13, 1979 may have rent control",
+    "sourceUrl": "https://www.sf.gov/learn-about-san-francisco-rental-laws/",
+    "sourceTitle": "Learn about San Francisco rental laws | SF.gov",
+    "publisher": "San Francisco Rent Board",
+    "retrievedAt": "2026-12-04T00:00:00.000Z",
+    "retrieval": "snapshot",
+    "passage": "If your unit was built before June 14, 1979, and is not used as a single family dwelling, it may have both: Rent control means that landlords can typically only increase the rent by a certain percentage each year. Some units are hard to classify.",
+    "passageKind": "verbatim",
+    "note": null,
+    "usedBy": [
+     "coverage"
+    ]
+   },
+   {
+    "ruleId": "base_rent_only",
+    "title": "Increase is calculated on base rent only; no rounding up",
+    "sourceUrl": "https://www.sf.gov/learn-about-rent-increases-san-francisco",
+    "sourceTitle": "Learn about rent increases in San Francisco | SF.gov",
+    "publisher": "San Francisco Rent Board",
+    "retrievedAt": "2026-12-04T00:00:00.000Z",
+    "retrieval": "snapshot",
+    "passage": "Landlords must calculate the rent increase on the tenant’s base rent only. This includes any housing services like parking or storage. It does not include any temporary passthroughs or fluctuating charges. Rent increases cannot be rounded up to the nearest dollar.",
+    "passageKind": "verbatim",
+    "note": null,
+    "usedBy": [
+     "additional_charges"
+    ]
+   },
+   {
+    "ruleId": "banking_24_months",
+    "title": "Banking requires at least 24 full months without an increase",
+    "sourceUrl": "https://www.sf.gov/information--banked-rent-increases",
+    "sourceTitle": "Banked rent increases | SF.gov",
+    "publisher": "San Francisco Rent Board",
+    "retrievedAt": "2026-12-04T00:00:00.000Z",
+    "retrieval": "snapshot",
+    "passage": "A skipped increase is only banked if at least 24 full months pass without any rent increase. If less than 24 months pass, the skipped increase is lost and cannot be imposed at a later date.",
+    "passageKind": "verbatim",
+    "note": null,
+    "usedBy": [
+     "allowable"
+    ]
+   },
+   {
+    "ruleId": "banking_calculation",
+    "title": "Banked percentages are added, not compounded or prorated",
+    "sourceUrl": "https://www.sf.gov/information--banked-rent-increases",
+    "sourceTitle": "Banked rent increases | SF.gov",
+    "publisher": "San Francisco Rent Board",
+    "retrievedAt": "2026-12-04T00:00:00.000Z",
+    "retrieval": "snapshot",
+    "passage": "Banked increases do not have to be approved by the Rent Board, but must be calculated correctly. They cannot be compounded or prorated. To calculate the total banked rent increase, add the percentage amounts for each year banked together. Then multiply the banked percentage amount by the tenant’s current base rent.",
+    "passageKind": "verbatim",
+    "note": null,
+    "usedBy": []
+   },
+   {
+    "ruleId": "over_allowable",
+    "title": "Increases above the allowable percentage are possible only in some circumstances",
+    "sourceUrl": "https://www.sf.gov/learn-about-san-francisco-rental-laws/",
+    "sourceTitle": "Learn about San Francisco rental laws | SF.gov",
+    "publisher": "San Francisco Rent Board",
+    "retrievedAt": "2026-12-04T00:00:00.000Z",
+    "retrieval": "snapshot",
+    "passage": "In some circumstances a landlord can increase rent over the allowable percentage. However, the landlord will need to follow rent increase laws.",
+    "passageKind": "verbatim",
+    "note": null,
+    "usedBy": [
+     "allowable"
+    ]
+   },
+   {
+    "ruleId": "passthroughs",
+    "title": "Additional claims beyond the annual allowable amount",
+    "sourceUrl": "https://www.sf.gov/learn-about-rent-increases-san-francisco",
+    "sourceTitle": "Learn about rent increases in San Francisco | SF.gov",
+    "publisher": "San Francisco Rent Board",
+    "retrievedAt": "2026-12-04T00:00:00.000Z",
+    "retrieval": "snapshot",
+    "passage": "Learn about the different claims you may file to increase a tenant’s rent in addition to the annual allowable amount.",
+    "passageKind": "verbatim",
+    "note": null,
+    "usedBy": [
+     "allowable",
+     "additional_charges"
+    ]
+   },
+   {
+    "ruleId": "twelve_month",
+    "title": "One increase per 12 months; anniversary date",
+    "sourceUrl": "https://www.sf.gov/learn-about-rent-increases-san-francisco",
+    "sourceTitle": "Learn about rent increases in San Francisco | SF.gov",
+    "publisher": "San Francisco Rent Board",
+    "retrievedAt": "2026-12-04T00:00:00.000Z",
+    "retrieval": "snapshot",
+    "passage": "Once a landlord has increased a tenant’s rent, the date of the increase becomes known as the tenant’s “anniversary date.” The landlord cannot increase the rent again until at least 12 months later.",
+    "passageKind": "verbatim",
+    "note": null,
+    "usedBy": [
+     "twelve_month"
+    ]
+   },
+   {
+    "ruleId": "notice_period",
+    "title": "Notice periods and what the notice should state",
+    "sourceUrl": "https://www.sf.gov/learn-about-rent-increases-san-francisco",
+    "sourceTitle": "Learn about rent increases in San Francisco | SF.gov",
+    "publisher": "San Francisco Rent Board",
+    "retrievedAt": "2026-12-04T00:00:00.000Z",
+    "retrieval": "snapshot",
+    "passage": "A landlord must give a tenant: 30-day written notice of the proposed rent increase; 90-day written notice if the increase (either by itself or combined with another increase in the same year) is more than 10%. If the notice is mailed, the landlord must give the tenant 5 more days. The rent increase notice should include the: Dollar amount of the increase; Percentage amount of the increase; Date the increase will go into effect. The landlord should use the percentage that will be in effect on the date of the increase, not the percentage in effect on the date they serve the notice.",
+    "passageKind": "verbatim",
+    "note": null,
+    "usedBy": [
+     "notice_period",
+     "notice_contents"
+    ]
+   },
+   {
+    "ruleId": "state_notice_reference",
+    "title": "California Civil Code § 827 — notice of rent change",
+    "sourceUrl": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=827",
+    "sourceTitle": "California Civil Code § 827 (notice of rent change)",
+    "publisher": "California Legislative Information",
+    "retrievedAt": "2026-12-04T00:00:00.000Z",
+    "retrieval": "reference",
+    "passage": "Paraphrase, not retrieved text: Civil Code § 827 sets the notice periods for rent increases under state law (generally 30 days, or 90 days for increases above 10%). The Rent Board page cited above states the same periods for San Francisco tenants.",
+    "passageKind": "paraphrase",
+    "note": null,
+    "usedBy": [
+     "notice_period"
+    ]
+   },
+   {
+    "ruleId": "rent_increase_license",
+    "title": "Landlord must hold a rent increase license",
+    "sourceUrl": "https://www.sf.gov/learn-about-rent-increases-san-francisco",
+    "sourceTitle": "Learn about rent increases in San Francisco | SF.gov",
+    "publisher": "San Francisco Rent Board",
+    "retrievedAt": "2026-12-04T00:00:00.000Z",
+    "retrieval": "snapshot",
+    "passage": "A landlord must get a rent increase license before imposing annual allowable and/or banked rent increases on a tenant. To get a rent increase license, a landlord must first report into the Rent Board Housing Inventory. This is effective July 1, 2022 (or March 1, 2023 for condominiums and buildings with 1-9 residential units).",
+    "passageKind": "verbatim",
+    "note": null,
+    "usedBy": [
+     "license"
+    ]
+   }
+  ],
+  "askLandlord": [
+   "Please explain how the proposed increase of $125.00 (5.00%) was calculated, including the annual allowable percentage and any banked or other permitted increases you are relying on.",
+   "Please confirm the dollar amount, percentage and effective date of the increase, and which part (if any) is banked.",
+   "Please explain what each additional charge on the notice is for and the basis on which it is added to my rent.",
+   "Please provide your rent increase license information."
+  ],
+  "nextAction": "Add or correct the missing information shown under \"What needs checking\", then re-run the analysis. If the missing details are only available from your landlord, you can review and send the optional information-request letter yourself.",
+  "disclaimer": "RentRight provides general information based on the facts you entered and public sources. It is not legal advice and does not decide whether a rent increase is lawful.",
+  "facts": {
+   "address": "123 Sample Street, San Francisco, CA 94110",
+   "zip": "94110",
+   "landlordName": "Fictional Fog Properties LLC",
+   "tenantName": "Jordan Example",
+   "currentRentCents": 250000,
+   "proposedRentCents": 262500,
+   "statedIncreaseCents": null,
+   "statedPercentBps": null,
+   "noticeDate": "2026-12-01",
+   "effectiveDate": "2027-03-01",
+   "lastIncreaseDate": "2025-03-01",
+   "tenancyStartDate": null,
+   "buildYear": 1962,
+   "rentControlled": "yes",
+   "unitType": "apartment",
+   "deliveryMethod": "unknown",
+   "reasons": [],
+   "additionalCharges": [
+    {
+     "description": "Parking",
+     "amountCents": 7500
+    }
+   ],
+   "bankedReferenced": false,
+   "statedBankedBps": null,
+   "exemptionClaimed": null,
+   "missingInformation": []
+  },
+  "warnings": [],
+  "research": {
+   "retrievedAt": "2026-12-05T03:16:24.223Z",
+   "liveRules": 0,
+   "totalRules": 19,
+   "offlineFallback": true
+  }
+ }
+}

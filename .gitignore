@@ -3,9 +3,22 @@ node_modules/
 .env.*
 !.env.example
 .data/
-data/
+/data/
 *.log
 *.exe
 .DS_Store
 .lingcode/
 coverage/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.idea/
+*.iml
+*.apk
+*.aab
+*.jks
+*.keystore
