@@ -84,13 +84,14 @@ function parseHash() {
 async function route() {
   const { parts, query } = parseHash();
   const [a, b, c, d] = parts;
-  const guarded = !(parts.length === 0 && !state.user) && a !== 'auth';
+  const guarded = !(parts.length === 0 && !state.user) && a !== 'auth' && a !== 'demo';
   if (guarded && !state.user && parts.length) { location.hash = '#/auth'; return; }
   let nav = 'home';
   mount(loading());
   window.scrollTo(0, 0);
   try {
     if (a === 'auth') { nav = ''; await authView(query); }
+    else if (a === 'demo') { nav = ''; await demoView(); }
     else if (!a) { await (state.user ? homeView() : welcomeView()); }
     else if (a === 'new') { nav = 'new'; await newView(); }
     else if (a === 'history') { nav = 'history'; await historyView(); }
@@ -115,7 +116,8 @@ function welcomeView() {
       h('h1', {}, 'Know whether your rent increase is justified.'),
       h('p', { class: 'lead' }, 'Upload your notice. RentRight checks it against San Francisco rent rules, shows its math and its sources, and helps you ask your landlord the right questions.'),
       h('div', { class: 'row', style: 'justify-content:center' },
-        h('a', { class: 'btn btn-primary', href: '#/auth?mode=signup' }, 'Check my notice'),
+        h('a', { class: 'btn btn-primary', href: '#/demo' }, 'Try the demo (no sign-in)'),
+        h('a', { class: 'btn btn-ghost', href: '#/auth?mode=signup' }, 'Check my own notice'),
         h('a', { class: 'btn btn-ghost', href: '#/auth' }, 'Sign in')),
     ),
     h('div', { class: 'steps' },
@@ -129,6 +131,75 @@ function welcomeView() {
   );
 }
 const step = (n, t, d) => h('div', { class: 'card step' }, h('div', { class: 'num' }, n), h('h3', {}, t), h('p', { class: 'small muted' }, d));
+
+// ------------------------------------------------------------------ demo (no account, nothing is stored)
+async function demoView() {
+  const info = await api('GET', '/api/demo');
+  const out = h('div', {});
+  const rcSel = h('select', { id: 'demo-rc', 'aria-label': 'Is the unit known to be rent controlled?' },
+    h('option', { value: 'unknown' }, 'Not sure (the notice does not say)'),
+    h('option', { value: 'yes' }, 'Yes, I know it is rent controlled'),
+    h('option', { value: 'no' }, 'No, I know it is not'));
+  const run = h('button', { class: 'btn btn-primary', type: 'button' }, 'Run the check on this notice');
+  run.addEventListener('click', async () => {
+    run.disabled = true;
+    out.replaceChildren(h('div', { class: 'card', role: 'status' }, 'Reading the notice and checking the rules and sources... this can take a few seconds.'));
+    try {
+      const r = await api('POST', '/api/demo/run', { rentControlled: rcSel.value });
+      showDemoResult(out, r);
+      out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {
+      out.replaceChildren(h('div', { class: 'callout warn', role: 'alert' }, e.message || 'Something went wrong. Please try again.'));
+    } finally { run.disabled = false; }
+  });
+
+  mount(
+    h('div', { class: 'card blush' },
+      h('span', { class: 'eyebrow' }, 'DEMO - NO SIGN-IN'),
+      h('h1', { style: 'font-size:1.5rem;margin:.2rem 0 .4rem' }, 'See RentRight work on a sample notice'),
+      h('p', { class: 'small', style: 'margin:0' }, 'This is a made-up notice from a made-up landlord. Nothing you do here is saved, and no account is needed. To check your own notice, ', h('a', { href: '#/auth?mode=signup' }, 'create a free account'), '.')),
+    h('div', { class: 'card' },
+      h('h3', {}, "1. The landlord's notice"),
+      h('div', { class: 'callout warn', style: 'font-weight:700' }, info.banner),
+      h('pre', { class: 'demo-notice', tabindex: '0', 'aria-label': 'Sample rent increase notice' }, info.noticeText),
+      h('p', { class: 'small' }, h('a', { href: info.pdfUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Open the sample as a PDF'))),
+    h('div', { class: 'card' },
+      h('h3', {}, '2. One thing the notice does not say'),
+      h('p', { class: 'small muted' }, 'RentRight never assumes a unit is rent controlled just because it is in San Francisco. Try both answers and see how the analysis changes. The last increase is set to ' + info.lastIncreaseDate + '.'),
+      h('label', { for: 'demo-rc' }, 'Is the unit known to be rent controlled?'), rcSel,
+      h('div', { class: 'row', style: 'margin-top:.8rem' }, run)),
+    out,
+  );
+}
+
+function showDemoResult(out, d) {
+  const names = { 'openai+heuristic': 'OpenAI plus the built-in extractor', openai: 'OpenAI', heuristic: 'the built-in text extractor (OpenAI is not configured on this server, or it was unavailable)' };
+  const method = names[d.extraction.method] || d.extraction.method;
+  const f = d.fields;
+  const rows = [
+    ['Landlord', f.landlordName], ['Tenant', f.tenantName], ['Address', f.address],
+    ['Notice date', f.noticeDate], ['Effective date', f.effectiveDate],
+    ['Current rent', f.currentRent && ('$' + f.currentRent)], ['Proposed rent', f.proposedRent && ('$' + f.proposedRent)],
+    ['Reasons', (f.reasons || []).join('; ')],
+    ['Additional charges', (f.additionalCharges || []).map((c) => c.description + ' ($' + c.amount + ')').join('; ')],
+  ].filter((r) => r[1]);
+  const signup = () => h('a', { class: 'btn btn-primary', href: '#/auth?mode=signup' }, 'Create an account to check my own notice');
+  out.replaceChildren(
+    h('div', { class: 'card' },
+      h('h3', {}, 'What was read from the notice'),
+      h('p', { class: 'small muted' }, 'Read with ' + method + '. In the real flow you check and correct these before the analysis runs.'),
+      ...(d.extraction.notes || []).map((n) => h('div', { class: 'callout info' }, n)),
+      h('dl', { class: 'kv' }, ...rows.flatMap((r) => [h('dt', {}, r[0]), h('dd', {}, String(r[1]))]))),
+    ...reportNodes(d.report, {
+      actions: [signup()],
+      nextActions: [signup()],
+      footer: [h('div', { class: 'card' },
+        h('h3', {}, 'A sample letter'),
+        h('div', { class: 'callout info' }, 'Nothing has been sent. This is only a preview. In the app you can edit the letter, copy it or save it as a PDF, then send it yourself if you decide to.'),
+        h('textarea', { class: 'letter-box', readonly: true, rows: 14, 'aria-label': 'Sample letter text' }, d.letter.body))],
+    }),
+  );
+}
 
 function authView(query) {
   if (state.user) { location.hash = '#/'; return; }
@@ -488,16 +559,6 @@ async function reportView(id) {
   const a = await api('GET', `/api/analyses/${id}`);
   const r = a.report;
   if (!r) { location.hash = `#/a/${id}/review`; return; }
-  const inc = r.increase;
-  const titleOf = Object.fromEntries(r.checks.map((c) => [c.id, c.title]));
-  const evById = Object.fromEntries(r.evidence.map((e) => [e.ruleId, e]));
-  const gotoEv = (ruleId) => (e) => { e.preventDefault(); const t = document.getElementById(`ev-${ruleId}`); t?.scrollIntoView({ behavior: 'smooth', block: 'center' }); t?.animate([{ background: '#ffe3ff' }, { background: '#fff' }], 1200); };
-  const rulesLinks = (rules) => (rules?.length ? h('div', { class: 'ck-rules small' }, 'Sources: ', rules.filter((x) => evById[x]).map((x) => h('a', { href: '#', onclick: gotoEv(x) }, evById[x].title))) : null);
-  const checkItem = (c) => h('li', {}, h('span', { class: `ic ${c.result}`, 'aria-hidden': 'true' }, CHECK_ICON[c.result]),
-    h('div', {}, h('div', { class: 'ck-title' }, c.title, h('span', { class: 'sr' }, ` (${CHECK_LABEL[c.result]})`)), h('div', { class: 'ck-detail' }, c.detail), rulesLinks(c.rules)));
-  const kv = (k, v) => (v === null || v === undefined || v === '' ? null : [h('dt', {}, k), h('dd', {}, v)]);
-  const warnings = (r.warnings || []).map((w) => (typeof w === 'string' ? w : w.message));
-
   const delBtn = h('button', { class: 'btn btn-danger btn-sm', onclick: async () => {
     if (!confirm('Delete this analysis, its uploaded notice and its letters?')) return;
     try { await api('DELETE', `/api/analyses/${id}`); toast('Deleted'); location.hash = '#/history'; } catch (e) { toast(e.message, true); }
@@ -513,13 +574,36 @@ async function reportView(id) {
     } catch (e) { toast(e.message, true); }
   } }, `View ${d.filename}`));
 
-  mount(
+  mount(...reportNodes(r, {
+    actions: [
+      h('a', { class: 'btn btn-primary', href: `#/a/${id}/letter` }, a.letters.length ? 'Letters to my landlord' : 'Draft a letter to my landlord'),
+      h('a', { class: 'btn btn-ghost', href: `#/a/${id}/review` }, 'Edit details and re-run'),
+    ],
+    nextActions: [h('a', { class: 'btn btn-primary', href: `#/a/${id}/letter` }, a.letters.length ? 'Open my letters' : 'Draft a letter')],
+    footer: [
+    h('div', { class: 'card' }, h('h3', {}, 'Your files'), h('div', { class: 'row' }, docs.length ? docs : h('span', { class: 'muted small' }, 'No document was uploaded for this analysis.'), delBtn)),
+    ],
+  }));
+}
+
+// The report body, shared by saved analyses and the signed-out demo. `actions` sit under the verdict, `nextActions`
+// under the recommended action, `footer` after the disclaimer.
+function reportNodes(r, { actions, nextActions, footer }) {
+  const inc = r.increase;
+  const titleOf = Object.fromEntries(r.checks.map((c) => [c.id, c.title]));
+  const evById = Object.fromEntries(r.evidence.map((e) => [e.ruleId, e]));
+  const gotoEv = (ruleId) => (e) => { e.preventDefault(); const t = document.getElementById(`ev-${ruleId}`); t?.scrollIntoView({ behavior: 'smooth', block: 'center' }); t?.animate([{ background: '#ffe3ff' }, { background: '#fff' }], 1200); };
+  const rulesLinks = (rules) => (rules?.length ? h('div', { class: 'ck-rules small' }, 'Sources: ', rules.filter((x) => evById[x]).map((x) => h('a', { href: '#', onclick: gotoEv(x) }, evById[x].title))) : null);
+  const checkItem = (c) => h('li', {}, h('span', { class: `ic ${c.result}`, 'aria-hidden': 'true' }, CHECK_ICON[c.result]),
+    h('div', {}, h('div', { class: 'ck-title' }, c.title, h('span', { class: 'sr' }, ` (${CHECK_LABEL[c.result]})`)), h('div', { class: 'ck-detail' }, c.detail), rulesLinks(c.rules)));
+  const kv = (k, v) => (v === null || v === undefined || v === '' ? null : [h('dt', {}, k), h('dd', {}, v)]);
+  const warnings = (r.warnings || []).map((w) => (typeof w === 'string' ? w : w.message));
+
+  return [
     h('div', { class: `card verdict ${r.status}` },
       h('div', { class: 'row between' }, statusBadge(r.status, r.statusLabel), h('span', { class: 'small muted' }, `Analysed ${fmtDateTime(r.evaluatedAt)}`)),
       h('h1', { style: 'font-size:1.45rem;margin-top:.6rem' }, r.summary),
-      h('div', { class: 'row', style: 'margin-top:.6rem' },
-        h('a', { class: 'btn btn-primary', href: `#/a/${id}/letter` }, a.letters.length ? 'Letters to my landlord' : 'Draft a letter to my landlord'),
-        h('a', { class: 'btn btn-ghost', href: `#/a/${id}/review` }, 'Edit details and re-run'))),
+      h('div', { class: 'row', style: 'margin-top:.6rem' }, ...actions)),
     warnings.length ? h('div', { class: 'callout warn' }, warnings.map((w) => h('div', {}, w))) : null,
     r.calculation.hypothetical ? h('div', { class: 'callout warn' }, 'No effective date was available, so today\'s allowable percentage was used. Add the effective date for an accurate result.') : null,
 
@@ -569,13 +653,13 @@ async function reportView(id) {
       h('p', {}, r.nextAction),
       r.askLandlord?.length ? [h('h3', {}, 'Questions you could ask your landlord'), h('ol', { class: 'asklist' }, r.askLandlord.map((q) => h('li', {}, q)))] : null,
       h('p', { class: 'small muted' }, 'RentRight never sends anything. If you choose to write, you review and send the letter yourself.'),
-      h('div', { class: 'row' }, h('a', { class: 'btn btn-primary', href: `#/a/${id}/letter` }, a.letters.length ? 'Open my letters' : 'Draft a letter'),
+      h('div', { class: 'row' }, ...nextActions,
         h('a', { class: 'btn btn-ghost', href: 'https://www.sf.gov/information--rent-board-counseling', target: '_blank', rel: 'noopener noreferrer' }, 'SF Rent Board counseling ↗')),
     ]),
 
     h('div', { class: 'card blush' }, h('p', { class: 'small', style: 'margin:0' }, r.disclaimer)),
-    h('div', { class: 'card' }, h('h3', {}, 'Your files'), h('div', { class: 'row' }, docs.length ? docs : h('span', { class: 'muted small' }, 'No document was uploaded for this analysis.'), delBtn)),
-  );
+    ...footer,
+  ];
 }
 
 function researchStatus(rs) {

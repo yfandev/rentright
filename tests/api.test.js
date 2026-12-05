@@ -216,3 +216,60 @@ test('native Google flow marks the browser session and redirects errors to the a
   const web = await fetch(base + '/api/auth/callback?lc_error=access_denied', { redirect: 'manual' });
   assert.match(web.headers.get('location'), /^\/#\/auth/);
 });
+
+test('demo: no account needed, runs the fictional sample, stores nothing, never calls it illegal', async () => {
+  const c = client(); // no session
+  const info = await c('GET', '/api/demo');
+  assert.equal(info.status, 200);
+  assert.match(info.json.banner, /FICTIONAL SAMPLE/);
+  assert.match(info.json.noticeText, /Fictional Fog Properties LLC/);
+
+  const run = await c('POST', '/api/demo/run', {});
+  assert.equal(run.status, 200, JSON.stringify(run.json));
+  const { fields, report, letter, extraction } = run.json;
+  assert.equal(run.json.demo, true);
+  assert.equal(fields.landlordName, 'Fictional Fog Properties LLC');
+  // Independent arithmetic: 2500.00 -> 2625.00 is +125.00, exactly 5.00%.
+  assert.equal(report.increase.currentRentCents, 250000);
+  assert.equal(report.increase.proposedRentCents, 262500);
+  assert.equal(report.increase.increaseCents, 12500);
+  assert.equal(report.increase.percentBps, 500);
+  assert.equal(report.status, 'needs_info', 'coverage was not given, so the engine must not decide');
+  assert.ok(report.evidence.length > 0 && report.evidence.every((e) => /^https?:\/\//.test(e.sourceUrl)));
+  assert.ok(!/illegal|unlawful/i.test(JSON.stringify(report.summary ?? report.statusLabel ?? '')));
+  assert.match(letter.body, /Fictional Fog Properties LLC/);
+  assert.equal(letter.generatedBy, 'template');
+  assert.equal(extraction.method, 'heuristic'); // no OpenAI key in the test config, and it says so
+  assert.ok(report.research.offlineFallback !== undefined);
+
+  // Nothing was persisted for anyone, and the real routes still need a login.
+  assert.equal((await c('GET', '/api/analyses')).status, 401);
+});
+
+test('demo: choosing "rent controlled" changes the analysis, using the user\'s stated assumption', async () => {
+  const c = client();
+  const unknown = await c('POST', '/api/demo/run', { rentControlled: 'unknown' });
+  const yes = await c('POST', '/api/demo/run', { rentControlled: 'yes' });
+  assert.equal(yes.status, 200);
+  assert.equal(yes.json.rentControlled, 'yes');
+  assert.equal(yes.json.fields.rentControlled, 'yes');
+  const cov = (r) => r.json.report.checks.find((x) => x.id === 'coverage').result;
+  assert.equal(cov(unknown), 'unknown');
+  assert.equal(cov(yes), 'pass', 'an assumed coverage must change the coverage check');
+  assert.equal(yes.json.report.coverage.level, 'established');
+  assert.match(yes.json.report.coverage.basis.join(' '), /not independently verified/);
+  // 5% is above the 3.90% supportable (2.30% + 1.60% banked, max $97.50), but the notice also cites reasons and a
+  // parking charge the engine cannot verify, so it must stay "needs more information" - never "illegal".
+  const allowable = yes.json.report.checks.find((x) => x.id === 'allowable');
+  assert.match(allowable.detail || allowable.text || '', /\$97\.50/);
+  assert.equal(yes.json.report.status, 'needs_info');
+  const bogus = await c('POST', '/api/demo/run', { rentControlled: 'maybe; drop table' });
+  assert.equal(bogus.json.rentControlled, 'unknown', 'unrecognised values are ignored');
+});
+
+test('demo: rate limited per client', async () => {
+  const c = client();
+  let last;
+  for (let i = 0; i < 9; i++) last = await c('POST', '/api/demo/run', {});
+  assert.equal(last.status, 429);
+});

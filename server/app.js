@@ -2,6 +2,7 @@
 // route re-checks ownership in the store (user_id filter + row-level security).
 
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -17,6 +18,7 @@ import { snapshotResearch } from './research/snapshot.js';
 import { buildLetter, polishLetter } from './letter.js';
 import { letterToPdf } from './pdf-letter.js';
 import { pickFields, INPUT_KEYS, mergeInputsWithExtraction } from './validate.js';
+import { SAMPLE_BANNER, SAMPLE_LINES } from '../samples/notice-content.js';
 import { billingStatus, createCheckout } from './billing.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -353,6 +355,57 @@ export function createApp({ cfg, db, auth, storage, researcher, fetchImpl = fetc
   }));
 
   // ---- billing (architecture only) ----
+  // ---- demo (no account, nothing stored) ----
+  // Runs the fictional sample notice through the same extraction + rules engine + research as a real
+  // analysis, but persists nothing and never touches storage. Rate limited per IP because extraction may
+  // call OpenAI; the extraction of this one fixed document is cached so repeat runs cost nothing.
+  const demoLimit = rateLimiter({ windowMs: 60_000, max: 8 });
+  let demoExtraction = null;
+  const DEMO_LAST_INCREASE = '2025-03-01';
+  const demoNoticeText = () => [SAMPLE_BANNER, '', ...SAMPLE_LINES.map((l) => l.t)].join('\n');
+
+  app.get('/api/demo', (req, res) => {
+    res.json({ banner: SAMPLE_BANNER, filename: 'fictional-sample-notice.pdf', noticeText: demoNoticeText(), lastIncreaseDate: DEMO_LAST_INCREASE, pdfUrl: '/samples/fictional-notice.pdf', options: { rentControlled: ['unknown', 'yes', 'no'] } });
+  });
+
+  app.post('/api/demo/run', wrap(async (req, res) => {
+    if (!demoLimit(`demo:${req.ip}`)) throw new HttpError(429, 'rate_limited', 'Too many demo runs. Please wait a minute.');
+    const rc = ['unknown', 'yes', 'no'].includes(req.body?.rentControlled) ? req.body.rentControlled : 'unknown';
+    if (!demoExtraction || Date.now() - demoExtraction.at > 3_600_000) {
+      const buffer = await fs.readFile(path.join(ROOT, 'samples', 'fictional-notice.pdf'));
+      let extraction;
+      try {
+        extraction = await extractDocument({ buffer, mime: 'application/pdf', filename: 'fictional-sample-notice.pdf' }, { openaiKey: cfg.openaiKey, openaiModel: cfg.openaiModel, fetchImpl });
+      } catch (e) {
+        logger.error?.('demo extraction failed', e.message);
+        extraction = await extractDocument({ buffer, mime: 'application/pdf', filename: 'fictional-sample-notice.pdf' }, { fetchImpl });
+        extraction.notes = [...(extraction.notes || []), `OpenAI extraction failed (${e.message}); the built-in extractor was used instead.`];
+      }
+      demoExtraction = { at: Date.now(), extraction };
+    }
+    const { extraction } = demoExtraction;
+    const inputs = { lastIncreaseDate: DEMO_LAST_INCREASE };
+    if (rc !== 'unknown') inputs.rentControlled = rc;
+    const merged = mergeInputsWithExtraction(inputs, extraction.fields, toCents);
+    const { fields, facts, errors, warnings } = validateFields(merged.fields);
+    if (errors.length) throw new HttpError(422, 'validation', 'The sample could not be validated.', { fields: errors });
+    const { research, fellBack } = await runResearch();
+    const report = evaluate(facts, research);
+    report.facts = facts;
+    report.warnings = warnings;
+    report.research = {
+      retrievedAt: research.retrievedAt, liveRules: research.mode.liveRules, totalRules: research.mode.totalRules, contextDev: research.mode.contextDev, offlineFallback: fellBack || !!research.mode.offline || research.mode.liveRules === 0,
+      sources: research.diagnostics.map(({ source: s, url, ok, via, error }) => ({ source: s, url, ok, via, error })),
+    };
+    report.extractionMethod = extraction.method;
+    const letter = buildLetter(report, facts, { today: new Date().toISOString().slice(0, 10) });
+    res.json({
+      demo: true, rentControlled: rc,
+      extraction: { method: extraction.method, model: extraction.model || null, notes: extraction.notes || [], missingInformation: extraction.missingInformation || [] },
+      fields, provenance: merged.provenance, report, letter: { body: letter, generatedBy: 'template' },
+    });
+  }));
+
   app.get('/api/billing', (req, res) => res.json(billingStatus(cfg)));
   app.post('/api/analyses/:id/checkout', requireAuth, wrap(async () => { createCheckout(); }));
 
