@@ -196,3 +196,40 @@ data class AnalysisDetail(
         }
     }
 }
+
+/** The fictional landlord notice offered on the sign-in screen, as served by GET /api/demo. */
+data class DemoInfo(val banner: String, val noticeText: String, val lastIncreaseDate: String) {
+    companion object {
+        fun from(o: JSONObject) = DemoInfo(o.str("banner") ?: "", o.str("noticeText") ?: "", o.str("lastIncreaseDate") ?: "")
+    }
+}
+
+/** Result of POST /api/demo/run: a full report and a template letter. Never saved. */
+data class DemoResult(
+    val report: Report,
+    val extractionMethod: String,
+    val extractionNotes: List<String>,
+    val letterBody: String,
+    val rentControlled: String,
+) {
+    /** Plain-language description of how the notice text was read, shown above the report. */
+    val readWith: String
+        get() = when (extractionMethod) {
+            "openai+heuristic" -> "OpenAI plus the built-in extractor"
+            "openai" -> "OpenAI"
+            else -> "the built-in text extractor (OpenAI is not configured on this server, or it was unavailable)"
+        }
+
+    companion object {
+        fun from(o: JSONObject): DemoResult {
+            val ex = o.obj("extraction")
+            return DemoResult(
+                report = Report.from(o.obj("report") ?: JSONObject()),
+                extractionMethod = ex?.str("method") ?: "heuristic",
+                extractionNotes = ex?.strings("notes") ?: emptyList(),
+                letterBody = o.obj("letter")?.str("body") ?: "",
+                rentControlled = o.str("rentControlled") ?: "unknown",
+            )
+        }
+    }
+}

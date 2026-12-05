@@ -55,6 +55,8 @@ class ScreensTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when {
                 request.path == "/api/config" -> json("""{"providers":{"google":true},"sponsors":{"openai":{"configured":false},"contextDev":{"configured":false}},"billing":{"enabled":false},"maxUploadBytes":5242880}""")
+                request.path == "/api/demo" -> json("""{"banner":"FICTIONAL SAMPLE - FOR RENTRIGHT DEMONSTRATION ONLY - NOT A REAL NOTICE","noticeText":"NOTICE OF RENT INCREASE from Fictional Fog Properties LLC","lastIncreaseDate":"2025-03-01"}""")
+                request.path == "/api/demo/run" && request.method == "POST" -> json("""{"demo":true,"rentControlled":"unknown","extraction":{"method":"heuristic","notes":[]},"report":${JSONObjectReport()},"letter":{"body":"Dear Fictional Fog Properties LLC, a sample letter.","generatedBy":"template"}}""")
                 request.path == "/api/auth/signin" -> json("""{"user":{"id":"u1"},"token":"tok"}""")
                 request.path == "/api/me" -> json("""{"user":{"id":"u1"}}""")
                 request.path == "/api/analyses" && request.method == "GET" -> json("""{"analyses":[{"id":"a1","title":"123 Sample Street - effective 2027-03-01","status":"analysed","resultStatus":"needs_info","resultLabel":"Needs more information","currentRentCents":250000,"proposedRentCents":262500,"percentBps":500,"documents":1,"letters":0,"createdAt":"2026-12-04T10:00:00Z"}]}""")
@@ -126,5 +128,19 @@ class ScreensTest {
         compose.onNodeWithText("Nothing has been sent", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Copy").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Download PDF").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun demoRunsFromTheSignInScreenWithoutAnAccount() {
+        val v = vm()
+        show(v)
+        compose.waitUntilAtLeastOneExists(hasText("Try the demo (no sign-in)"), 5000)
+        compose.onNodeWithText("Try the demo (no sign-in)").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Run the check on this notice"), 8000)
+        compose.onNodeWithText("NOTICE OF RENT INCREASE", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Run the check on this notice").performScrollTo().performClick()
+        compose.waitUntilAtLeastOneExists(hasText("1. Your rent increase"), 8000)
+        compose.onNodeWithText("Needs more information").assertIsDisplayed()
+        compose.onNodeWithText("Nothing has been sent", substring = true).performScrollTo().assertIsDisplayed()
+        assertTrue("no token was created for a demo", tokens.token == null)
     }
 }

@@ -3,6 +3,7 @@ package com.rentright.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -50,14 +51,33 @@ fun ReportScreen(vm: AppViewModel, id: String) {
     if (d == null) { if (vm.detailError != null) Centered { Banner(vm.detailError!!, BannerKind.Error); SecondaryButton("Try again", { vm.refreshDetail(id) }) } else Loading("Loading report…"); return }
     if (r == null) { Centered { Text("This notice hasn't been analysed yet."); PrimaryButton("Continue", vm::editAgain) }; return }
 
+    ReportContent(
+        r, d.title,
+        actions = {
+            PrimaryButton(if (d.letters.isEmpty()) "Draft a letter to my landlord" else "Letters to my landlord", { vm.go(Route.Letters(id)) })
+            SecondaryButton("Edit details and re-run", vm::editAgain, modifier = Modifier.fillMaxWidth())
+        },
+        footer = {
+            RRCard {
+                Text("Your files", style = MaterialTheme.typography.titleMedium)
+                if (d.documents.isEmpty()) Text("No document was uploaded for this notice.", color = RR.InkSoft)
+                d.documents.forEach { Text("• ${it.filename}", style = MaterialTheme.typography.bodyMedium) }
+                SecondaryButton("Delete this notice and its data", { vm.requestDelete(d.id) }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+    )
+}
+
+/** The seven-section report body. Shared by the saved report and the no-account demo. */
+@Composable
+fun ReportContent(r: Report, title: String, actions: @Composable ColumnScope.() -> Unit, footer: @Composable ColumnScope.() -> Unit) {
     val uri = LocalUriHandler.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         RRCard(container = RR.PrimarySoft) {
-            Text(d.title, style = MaterialTheme.typography.bodySmall, color = RR.InkSoft)
+            Text(title, style = MaterialTheme.typography.bodySmall, color = RR.InkSoft)
             StatusBadge(r.status, r.statusLabel)
             Text(r.summary, style = MaterialTheme.typography.bodyLarge)
-            PrimaryButton(if (d.letters.isEmpty()) "Draft a letter to my landlord" else "Letters to my landlord", { vm.go(Route.Letters(id)) })
-            SecondaryButton("Edit details and re-run", vm::editAgain, modifier = Modifier.fillMaxWidth())
+            actions()
         }
         r.warnings.forEach { Banner(it, BannerKind.Warn) }
         if (r.hypotheticalCalc) Banner("No effective date was available, so today's allowable percentage was used. Add the effective date for an accurate result.", BannerKind.Warn)
@@ -128,12 +148,7 @@ fun ReportScreen(vm: AppViewModel, id: String) {
 
         RRCard(container = RR.Blush) { Text(r.disclaimer, style = MaterialTheme.typography.bodySmall) }
 
-        RRCard {
-            Text("Your files", style = MaterialTheme.typography.titleMedium)
-            if (d.documents.isEmpty()) Text("No document was uploaded for this notice.", color = RR.InkSoft)
-            d.documents.forEach { Text("• ${it.filename}", style = MaterialTheme.typography.bodyMedium) }
-            SecondaryButton("Delete this notice and its data", { vm.requestDelete(d.id) }, modifier = Modifier.fillMaxWidth())
-        }
+        footer()
     }
 }
 

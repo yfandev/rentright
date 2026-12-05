@@ -48,9 +48,12 @@ fun AppRoot(vm: AppViewModel) {
 
     when (vm.session) {
         Session.Checking -> Box(Modifier.fillMaxSize().background(RR.Background)) { Loading("Starting RentRight…") }
-        Session.SignedOut -> Box(Modifier.fillMaxSize().background(RR.Background)) {
-            AuthScreen(vm)
-            vm.busy?.let { BusyOverlay(it) }
+        Session.SignedOut -> {
+            BackHandler(enabled = vm.demoOpen) { vm.closeDemo() }
+            Box(Modifier.fillMaxSize().background(RR.Background)) {
+                if (vm.demoOpen) DemoScreen(vm) else AuthScreen(vm)
+                vm.busy?.let { BusyOverlay(it) }
+            }
         }
         Session.SignedIn -> SignedInShell(vm, snackbar)
     }

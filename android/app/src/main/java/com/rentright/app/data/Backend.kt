@@ -84,6 +84,11 @@ class Backend(val api: ApiClient, private val tokens: TokenStore) {
 
     suspend fun downloadDocument(analysisId: String, documentId: String): ByteArray = api.bytes("/api/analyses/$analysisId/documents/$documentId")
 
+    // ---- no-account demo (nothing is stored server-side) ----
+    suspend fun demoInfo(): DemoInfo = DemoInfo.from(api.get("/api/demo"))
+    suspend fun demoRun(rentControlled: String): DemoResult =
+        DemoResult.from(api.post("/api/demo/run", jsonOf("rentControlled" to rentControlled)))
+
     suspend fun downloadSampleNotice(): ByteArray = api.bytes("/samples/fictional-notice.pdf")
 
     private fun parseExtraction(o: JSONObject, doc: DocumentInfo): UploadResult {

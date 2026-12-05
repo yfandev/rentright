@@ -144,4 +144,23 @@ class ApiClientTest {
         assertTrue(c.googleEnabled); assertFalse(c.openaiConfigured); assertTrue(c.contextDevConfigured)
         assertEquals(5242880L, c.maxUploadBytes)
     }
+
+    @Test fun demoRunsWithoutAnAccountAndSendsNoCredentials() = runBlocking {
+        val report = org.json.JSONObject(javaClass.classLoader!!.getResourceAsStream("report.json")!!.readBytes().toString(Charsets.UTF_8)).getJSONObject("report")
+        server.enqueue(json("""{"banner":"FICTIONAL SAMPLE","noticeText":"Landlord: Fictional Fog Properties LLC","lastIncreaseDate":"2025-03-01"}"""))
+        server.enqueue(json("""{"demo":true,"rentControlled":"yes","extraction":{"method":"openai+heuristic","notes":["n1"]},"report":$report,"letter":{"body":"Dear landlord","generatedBy":"template"}}"""))
+        val info = backend.demoInfo()
+        assertEquals("2025-03-01", info.lastIncreaseDate)
+        val r = backend.demoRun("yes")
+        assertEquals("OpenAI plus the built-in extractor", r.readWith)
+        assertEquals(listOf("n1"), r.extractionNotes)
+        assertEquals("Dear landlord", r.letterBody)
+        assertEquals("needs_info", r.report.status.wire)
+
+        assertEquals("/api/demo", server.takeRequest().path)
+        val run = server.takeRequest()
+        assertEquals("/api/demo/run", run.path)
+        assertNull("the demo must not require or send a session", run.getHeader("Authorization"))
+        assertTrue(run.body.readUtf8().contains("\"rentControlled\":\"yes\""))
+    }
 }

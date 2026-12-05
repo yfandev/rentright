@@ -24,6 +24,8 @@ import com.rentright.app.data.UploadResult
 import com.rentright.app.util.Media
 import com.rentright.app.util.MediaException
 import com.rentright.app.util.Picked
+import com.rentright.app.data.DemoInfo
+import com.rentright.app.data.DemoResult
 import kotlinx.coroutines.launch
 
 sealed interface Route {
@@ -103,6 +105,33 @@ class AppViewModel(app: Application, val backend: Backend) : AndroidViewModel(ap
     }
     private fun replaceTop(r: Route) { stack = stack.dropLast(1) + r }
     fun consumeMessage() { message = null }
+
+    // ---------------------------------------------------------------- no-account demo
+    var demoOpen by mutableStateOf(false); private set
+    var demoInfo by mutableStateOf<DemoInfo?>(null); private set
+    var demoResult by mutableStateOf<DemoResult?>(null); private set
+    var demoError by mutableStateOf<String?>(null); private set
+
+    fun openDemo() {
+        demoOpen = true; demoResult = null; demoError = null
+        if (demoInfo != null) return
+        viewModelScope.launch {
+            busy = "Loading the sample notice…"
+            try { demoInfo = backend.demoInfo() } catch (e: ApiException) { demoError = friendly(e) } finally { busy = null }
+        }
+    }
+
+    fun runDemoReset() { demoResult = null; demoError = null }
+
+    fun closeDemo() { demoOpen = false; demoResult = null; demoError = null }
+
+    fun runDemo(rentControlled: String) {
+        viewModelScope.launch {
+            busy = "Reading the notice and checking the rules and sources… this can take a few seconds."
+            demoError = null
+            try { demoResult = backend.demoRun(rentControlled) } catch (e: ApiException) { demoError = friendly(e) } finally { busy = null }
+        }
+    }
     fun say(text: String) { message = text }
 
     // ---------------------------------------------------------------- auth

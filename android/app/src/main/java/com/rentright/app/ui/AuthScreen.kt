@@ -46,6 +46,12 @@ fun AuthScreen(vm: AppViewModel) {
             color = RR.InkSoft,
         )
 
+        RRCard(container = RR.PrimarySoft) {
+            Text("Just looking?", style = MaterialTheme.typography.titleMedium)
+            Text("Run RentRight on a made-up landlord notice. No account, nothing is saved.", color = RR.InkSoft)
+            PrimaryButton("Try the demo (no sign-in)", onClick = vm::openDemo, enabled = !busy)
+        }
+
         RRCard {
             Text(if (creating) "Create your account" else "Sign in", style = MaterialTheme.typography.titleMedium)
             vm.authNotice?.let { Banner(it, BannerKind.Info) }
